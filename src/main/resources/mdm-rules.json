@@ -1,7 +1,11 @@
 {
   "version": "1",
-  "mdmTypes": ["Patient", "Practitioner"],
+  "mdmTypes": ["Patient", "Observation","Immunization"],
   "candidateSearchParams": [
+    {
+      "resourceType": "Patient",
+      "searchParams": ["identifier"]
+    },
     {
       "resourceType": "Patient",
       "searchParams": ["birthdate"]
@@ -9,23 +13,61 @@
     {
       "resourceType": "*",
       "searchParams": ["identifier"]
-    },
-    {
-      "resourceType": "Patient",
-      "searchParams": ["general-practitioner"]
     }
   ],
-  "candidateFilterSearchParams": [
-    {
-      "resourceType": "*",
-      "searchParam": "active",
-      "fixedValue": "true"
-    }
-  ],
+  "candidateFilterSearchParams": [],
   "matchFields": [
     {
+      "name": "immunization-patient",
+      "resourceType": "Immunization",
+      "resourcePath": "patient",
+      "matcher": {
+        "algorithm": "STRING"
+      }
+    },
+    {
+      "name": "occurrence-date",
+      "resourceType": "Immunization",
+      "resourcePath": "occurrence[x]",
+      "matcher": {
+        "algorithm": "DATE"
+      }
+    },
+    {
+      "name": "primary-source",
+      "resourceType": "Immunization",
+      "resourcePath": "primarySource",
+      "matcher": {
+        "algorithm": "STRING"
+      }
+    },
+    {
+      "name": "lot-number",
+      "resourceType": "Immunization",
+      "resourcePath": "lotNumber",
+      "matcher": {
+        "algorithm": "STRING"
+      }
+    },
+    {
+      "name": "vaccine-code",
+      "resourceType": "Immunization",
+      "resourcePath": "vaccineCode",
+      "matcher": {
+        "algorithm": "STRING"
+      }
+    },
+    {
+      "name": "immunization-identifier",
+      "resourceType": "Immunization",
+      "resourcePath": "identifier",
+      "matcher": {
+        "algorithm": "IDENTIFIER"
+      }
+    },
+    {
       "name": "cosine-given-name",
-      "resourceType": "*",
+      "resourceType": "Patient",
       "resourcePath": "name.given",
       "matcher": {
         "algorithm": "COLOGNE"
@@ -33,16 +75,36 @@
     },
     {
       "name": "jaro-last-name",
-      "resourceType": "*",
+      "resourceType": "Patient",
       "resourcePath": "name.family",
       "matcher": {
         "algorithm": "SOUNDEX"
+      }
+    },
+    {
+      "name": "birthDate",
+      "resourceType": "Patient",
+      "resourcePath": "birthDate",
+      "matcher": {
+        "algorithm": "DATE"
+      }
+    },
+    {
+      "name": "patient-identifier",
+      "resourceType": "Patient",
+      "resourcePath": "identifier",
+      "matcher": {
+        "algorithm": "IDENTIFIER"
       }
     }
   ],
   "matchResultMap": {
     "cosine-given-name" : "POSSIBLE_MATCH",
-    "cosine-given-name,jaro-last-name" : "MATCH"
+    "cosine-given-name,jaro-last-name,birthDate" : "MATCH",
+    "jaro-last-name,birthDate" : "POSSIBLE_MATCH",
+    "patient-identifier" : "MATCH"
   },
-  "eidSystem": "http://company.io/fhir/NamingSystem/custom-eid-system"
+  "eidSystems": {
+    "Patient": "AIRA-TEST"
+  }
 }

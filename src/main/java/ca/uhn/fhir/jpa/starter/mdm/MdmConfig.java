@@ -1,33 +1,87 @@
 package ca.uhn.fhir.jpa.starter.mdm;
 
-import ca.uhn.fhir.jpa.mdm.config.MdmConsumerConfig;
+import ca.uhn.fhir.context.FhirContext;
 import ca.uhn.fhir.jpa.mdm.config.MdmSubmitterConfig;
+import ca.uhn.fhir.jpa.searchparam.config.NicknameServiceConfig;
 import ca.uhn.fhir.jpa.starter.AppProperties;
+import ca.uhn.fhir.jpa.starter.annotations.OnR5Condition;
+import ca.uhn.fhir.jpa.topic.SubscriptionTopicConfig;
 import ca.uhn.fhir.mdm.api.IMdmSettings;
 import ca.uhn.fhir.mdm.rules.config.MdmRuleValidator;
 import ca.uhn.fhir.mdm.rules.config.MdmSettings;
+import com.google.common.base.Charsets;
 import org.apache.commons.io.IOUtils;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Conditional;
-import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Import;
+import org.springframework.beans.factory.config.AutowireCapableBeanFactory;
+import org.springframework.context.annotation.*;
 import org.springframework.core.io.DefaultResourceLoader;
 import org.springframework.core.io.Resource;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 
 @Configuration
 @Conditional(MdmConfigCondition.class)
-@Import({MdmConsumerConfig.class, MdmSubmitterConfig.class})
+@Import({
+	MdmCustomConsumerConfig.class,
+	MdmSubmitterConfig.class, NicknameServiceConfig.class,
+	SubscriptionTopicConfig.class
+})
 public class MdmConfig {
+	@Autowired
+	AutowireCapableBeanFactory autowireCapableBeanFactory;
+	@Autowired
+	FhirContext theFhirContext;
+
+	@Primary
+	@Bean
+	@Conditional(OnR5Condition.class)
+	CustomGoldenResourceHelper customGoldenResourceHelper() {
+		CustomGoldenResourceHelper customGoldenResourceHelper = new CustomGoldenResourceHelper(theFhirContext);
+		autowireCapableBeanFactory.autowireBean(customGoldenResourceHelper);
+		return customGoldenResourceHelper;
+	}
+
+	@Primary
+	@Bean
+	@Conditional(OnR5Condition.class)
+	CustomSubscriptionCanonicalizer customSubscriptionCanonicalizer() {
+		CustomSubscriptionCanonicalizer customSubscriptionCanonicalizer = new CustomSubscriptionCanonicalizer(theFhirContext);
+		autowireCapableBeanFactory.autowireBean(customSubscriptionCanonicalizer);
+		return customSubscriptionCanonicalizer;
+	}
+
+	@Primary
+	@Bean
+	@Conditional(OnR5Condition.class)
+	MdmCustomProviderLoader customMdmProviderLoader() {
+		MdmCustomProviderLoader mdmCustomProviderLoader = new MdmCustomProviderLoader();
+		autowireCapableBeanFactory.autowireBean(mdmCustomProviderLoader);
+		return mdmCustomProviderLoader;
+	}
+
+	@Primary
+	@Bean
+	@Conditional(OnR5Condition.class)
+	MdmCustomSubscriptionLoader customMdmSubscriptionLoader() {
+		MdmCustomSubscriptionLoader mdmCustomSubscriptionLoader = new MdmCustomSubscriptionLoader();
+		autowireCapableBeanFactory.autowireBean(mdmCustomSubscriptionLoader);
+		return mdmCustomSubscriptionLoader;
+	}
+
+
+//	@Primary
+//	@Bean
+//	CustomSubscriptionValidatingInterceptor customSubscriptionValidatingInterceptor() {
+//		CustomSubscriptionValidatingInterceptor customSubscriptionValidatingInterceptor = new CustomSubscriptionValidatingInterceptor();
+//		autowireCapableBeanFactory.autowireBean(customSubscriptionValidatingInterceptor);
+//		return customSubscriptionValidatingInterceptor;
+//	}
 
 	@Bean
 	IMdmSettings mdmSettings(@Autowired MdmRuleValidator theMdmRuleValidator, AppProperties appProperties) throws IOException {
 		DefaultResourceLoader resourceLoader = new DefaultResourceLoader();
 		Resource resource = resourceLoader.getResource("mdm-rules.json");
-		String json = IOUtils.toString(resource.getInputStream(), StandardCharsets.UTF_8);
+		String json = IOUtils.toString(resource.getInputStream(), Charsets.UTF_8);
 		return new MdmSettings(theMdmRuleValidator).setEnabled(appProperties.getMdm_enabled()).setScriptText(json);
 	}
 }
