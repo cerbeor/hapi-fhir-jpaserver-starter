@@ -1,0 +1,100 @@
+package ca.uhn.fhir.jpa.starter;
+
+import ca.uhn.fhir.i18n.Msg;
+import ca.uhn.fhir.interceptor.api.Hook;
+import ca.uhn.fhir.interceptor.api.Pointcut;
+import ca.uhn.fhir.interceptor.model.RequestPartitionId;
+import ca.uhn.fhir.jpa.entity.PartitionEntity;
+import ca.uhn.fhir.jpa.partition.IPartitionLookupSvc;
+import ca.uhn.fhir.rest.api.server.RequestDetails;
+import ca.uhn.fhir.rest.api.server.SystemRequestDetails;
+import ca.uhn.fhir.rest.server.exceptions.BaseServerResponseException;
+import ca.uhn.fhir.rest.server.exceptions.InvalidRequestException;
+import ca.uhn.fhir.rest.server.exceptions.ResourceNotFoundException;
+import ca.uhn.fhir.rest.server.interceptor.partition.RequestTenantPartitionInterceptor;
+import jakarta.annotation.Nonnull;
+import jakarta.interceptor.Interceptor;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.apache.commons.lang3.StringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
+
+import java.io.IOException;
+
+
+/**
+ * Intercepts requests, checks if partition aimed at exists, otherwise creates new partition
+ * registered in BaseJpaRestfulServer
+ */
+@Component
+@Interceptor
+public class PartitionCreationInterceptor extends RequestTenantPartitionInterceptor {
+	private final Logger logger = LoggerFactory.getLogger(this.getClass());
+
+	@Autowired
+	private IPartitionLookupSvc partitionLookupSvc;
+
+	@Hook(Pointcut.SERVER_HANDLE_EXCEPTION)
+	public boolean handleException(RequestDetails theRequestDetails, BaseServerResponseException theException, HttpServletRequest theServletRequest, HttpServletResponse theServletResponse) throws ServletException, IOException {
+		this.logger.info("Error with for Request with tenantID: {}", theRequestDetails.getTenantId());
+		theException.printStackTrace();
+		return true;
+	}
+
+	@Hook(value = Pointcut.SERVER_INCOMING_REQUEST_POST_PROCESSED)
+	public boolean partitionIdentifyPostProcessed(RequestDetails theRequestDetails) {
+		extractPartitionIdFromRequest(theRequestDetails);
+		return true;
+	}
+
+	@Hook(value = Pointcut.STORAGE_PARTITION_IDENTIFY_READ, order = -1000)
+	public RequestPartitionId partitionIdentifyRead(RequestDetails theRequestDetails) {
+		return extractPartitionIdFromRequest(theRequestDetails);
+	}
+
+	@Hook(value = Pointcut.STORAGE_PARTITION_IDENTIFY_CREATE, order = -1000)
+	public RequestPartitionId partitionIdentifyCreate(RequestDetails theRequestDetails) {
+		return extractPartitionIdFromRequest(theRequestDetails);
+	}
+
+	@Hook(value = Pointcut.STORAGE_PARTITION_IDENTIFY_ANY, order = -1000)
+	public RequestPartitionId partitionIdentifyAny(RequestDetails theRequestDetails) {
+		return this.extractPartitionIdFromRequest(theRequestDetails);
+	}
+
+	@Override
+	@Nonnull
+	protected RequestPartitionId extractPartitionIdFromRequest(RequestDetails theRequestDetails) {
+		String partitionName = extractPartitionName(theRequestDetails);
+		return  getOrCreatePartitionId(partitionName);
+	}
+
+	public static String extractPartitionName(RequestDetails requestDetails) {
+		String tenantId = requestDetails.getTenantId();
+		if (StringUtils.isBlank(tenantId)) {
+			throw new InvalidRequestException(Msg.code(343) + "No tenant ID has been specified in URL, expected structure is fhir/{tenantId}");
+		} else {
+			return tenantId;
+		}
+	}
+
+	public RequestPartitionId getOrCreatePartitionId(String partitionName) {
+		try {
+			return partitionLookupSvc.getPartitionByName(partitionName).toRequestPartitionId();
+		} catch (ResourceNotFoundException e) {
+			return createPartition(partitionName);
+		}
+	}
+
+	private RequestPartitionId createPartition(String tenantName) {
+		int idAttempt = partitionLookupSvc.generateRandomUnusedPartitionId();
+		PartitionEntity partitionEntity = partitionLookupSvc.createPartition(new PartitionEntity().setName(tenantName).setId(idAttempt), new SystemRequestDetails());
+		return partitionEntity.toRequestPartitionId();
+	}
+
+
+}
