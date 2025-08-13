@@ -17,7 +17,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
-import static org.junit.Assert.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @ExtendWith(SpringExtension.class)
@@ -114,6 +113,31 @@ class MultitenantServerR4ITConditionalIssue {
 			assertEquals(1, searchResultA.getEntry().size());
 
 		}
+	}
+
+	// Introducing delay between the 2 operations prevents the issue, hence why I think it is related to cache
+	@Test
+	void testConditionalUpdateTwoTenantsWithDelay() {
+		// Create Patient
+		Patient pt = new Patient();
+		pt.addName().setFamily("Adams");
+		// In Tenant A
+		ourClientTenantInterceptor.setTenantId("TENANT-A");
+		IIdType idA = ourClient.update().resource(pt).conditional().where(Patient.FAMILY.contains().value("Ada")).execute().getId();
+		Bundle searchResultA = ourClient.search().forResource(Patient.class).returnBundle(Bundle.class).cacheControl(new CacheControlDirective().setNoCache(true)).execute();
+		assertEquals(1, searchResultA.getEntry().size());
+		try {
+			Thread.sleep(90000);
+		} catch (InterruptedException e) {
+			throw new RuntimeException(e);
+		}
+		// In tenant B
+		ourClientTenantInterceptor.setTenantId("TENANT-B");
+		IIdType idB = ourClient.update().resource(pt).conditional().where(Patient.FAMILY.contains().value("Ada")).execute().getId();
+		Bundle searchResultB = ourClient.search().forResource(Patient.class).returnBundle(Bundle.class).cacheControl(new CacheControlDirective().setNoCache(true)).execute();
+		assertEquals(1, searchResultB.getEntry().size());
+
+		Assertions.assertNotEquals(idA.getIdPart(), idB.getIdPart());
 	}
 
 
