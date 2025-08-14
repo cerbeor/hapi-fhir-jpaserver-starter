@@ -30,6 +30,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 		"hapi.fhir.cr_enabled=false",
 		"hapi.fhir.partitioning.partitioning_include_in_search_hashes=false",
 		"hapi.fhir.partitioning.request_tenant_partitioning_mode=true",
+
+		"hapi.fhir.mdm_enabled=true"
 	})
 class MultitenantServerR4IT {
 
@@ -60,6 +62,11 @@ class MultitenantServerR4IT {
 		Patient pt = new Patient();
 		pt.addName().setFamily("Family A");
 		ourClient.create().resource(pt).execute().getId();
+
+		ourClientTenantInterceptor.setTenantId("TENANT-A");
+		ourClient.search().byUrl("metadata").execute();
+		ourLog.info(" metadata {}", ourClient.search().byUrl("metadata").execute());
+
 
 		Bundle searchResult = ourClient.search().forResource(Patient.class).returnBundle(Bundle.class).cacheControl(new CacheControlDirective().setNoCache(true)).execute();
 		assertEquals(1, searchResult.getEntry().size());

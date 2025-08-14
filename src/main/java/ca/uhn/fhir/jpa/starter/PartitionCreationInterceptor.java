@@ -83,8 +83,16 @@ public class PartitionCreationInterceptor extends RequestTenantPartitionIntercep
 	}
 
 	public RequestPartitionId getOrCreatePartitionId(String partitionName) {
+		if (partitionName.equals("DEFAULT")) {
+			return RequestPartitionId.defaultPartition();
+		}
 		try {
-			return partitionLookupSvc.getPartitionByName(partitionName).toRequestPartitionId();
+			PartitionEntity partitionEntity = partitionLookupSvc.getPartitionByName(partitionName);
+			if (partitionEntity != null) {
+				return  partitionEntity.toRequestPartitionId();
+			} else {
+				return createPartition(partitionName);
+			}
 		} catch (ResourceNotFoundException e) {
 			return createPartition(partitionName);
 		}

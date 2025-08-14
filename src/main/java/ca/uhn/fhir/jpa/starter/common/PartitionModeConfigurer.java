@@ -6,6 +6,7 @@ import ca.uhn.fhir.jpa.model.config.PartitionSettings;
 import ca.uhn.fhir.jpa.partition.PartitionManagementProvider;
 import ca.uhn.fhir.jpa.searchparam.extractor.ISearchParamExtractor;
 import ca.uhn.fhir.jpa.starter.AppProperties;
+import ca.uhn.fhir.jpa.starter.PartitionCreationInterceptor;
 import ca.uhn.fhir.rest.server.RestfulServer;
 import ca.uhn.fhir.rest.server.interceptor.partition.RequestTenantPartitionInterceptor;
 import ca.uhn.fhir.rest.server.tenant.UrlBaseTenantIdentificationStrategy;
@@ -35,6 +36,9 @@ public class PartitionModeConfigurer {
 	@Autowired
 	private PartitionManagementProvider myPartitionManagementProvider;
 
+	@Autowired
+	private  PartitionCreationInterceptor partitionCreationInterceptor;
+
 	@PostConstruct
 	public void start() {
 		if (myAppProperties.getPartitioning() != null) {
@@ -46,7 +50,7 @@ public class PartitionModeConfigurer {
 				myPartitionSettings.setUnnamedPartitionMode(true);
 			} else if (myAppProperties.getPartitioning().getRequest_tenant_partitioning_mode() == Boolean.TRUE) {
 				ourLog.info("Partitioning mode enabled in: Request tenant partitioning mode");
-				myRestfulServer.registerInterceptor(new RequestTenantPartitionInterceptor());
+				myRestfulServer.registerInterceptor(partitionCreationInterceptor);
 				myRestfulServer.setTenantIdentificationStrategy(new UrlBaseTenantIdentificationStrategy());
 			}
 
