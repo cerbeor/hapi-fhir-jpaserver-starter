@@ -309,7 +309,10 @@ public class StarterJpaConfig {
 			fhirSystemDao.getContext().setNarrativeGenerator(new NullNarrativeGenerator());
 		}
 
-		if (appProperties.getMdm_enabled()) mdmProviderProvider.get().loadProvider();
+		if (appProperties.getMdm_enabled()) {
+			mdmProviderProvider.get().loadProvider();
+			jpaStorageSettings.setAllowMdmExpansion(true);
+		}
 
 		fhirServer.registerProviders(resourceProviderFactory.createProviders());
 		fhirServer.registerProvider(jpaSystemProvider);

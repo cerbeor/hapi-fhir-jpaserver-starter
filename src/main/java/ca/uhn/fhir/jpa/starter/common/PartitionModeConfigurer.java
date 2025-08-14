@@ -36,7 +36,7 @@ public class PartitionModeConfigurer {
 	@Autowired
 	private PartitionManagementProvider myPartitionManagementProvider;
 
-	@Autowired
+	@Autowired(required = false)
 	private  PartitionCreationInterceptor partitionCreationInterceptor;
 
 	@PostConstruct

@@ -38,14 +38,7 @@ public class PartitionCreationInterceptor extends RequestTenantPartitionIntercep
 	@Autowired
 	private IPartitionLookupSvc partitionLookupSvc;
 
-	@Hook(Pointcut.SERVER_HANDLE_EXCEPTION)
-	public boolean handleException(RequestDetails theRequestDetails, BaseServerResponseException theException, HttpServletRequest theServletRequest, HttpServletResponse theServletResponse) throws ServletException, IOException {
-		this.logger.info("Error with for Request with tenantID: {}", theRequestDetails.getTenantId());
-		theException.printStackTrace();
-		return true;
-	}
-
-	@Hook(value = Pointcut.SERVER_INCOMING_REQUEST_POST_PROCESSED)
+	@Hook(value = Pointcut.SERVER_INCOMING_REQUEST_POST_PROCESSED, order = -1000)
 	public boolean partitionIdentifyPostProcessed(RequestDetails theRequestDetails) {
 		extractPartitionIdFromRequest(theRequestDetails);
 		return true;
@@ -73,36 +66,67 @@ public class PartitionCreationInterceptor extends RequestTenantPartitionIntercep
 		return  getOrCreatePartitionId(partitionName);
 	}
 
-	public static String extractPartitionName(RequestDetails requestDetails) {
-		String tenantId = requestDetails.getTenantId();
-		if (StringUtils.isBlank(tenantId)) {
-			throw new InvalidRequestException(Msg.code(343) + "No tenant ID has been specified in URL, expected structure is fhir/{tenantId}");
-		} else {
-			return tenantId;
-		}
-	}
-
 	public RequestPartitionId getOrCreatePartitionId(String partitionName) {
-		if (partitionName.equals("DEFAULT")) {
+		if (StringUtils.isBlank(partitionName)) { // ALL partitions and DEFAULT partition are set to be the same
+			partitionName = "DEFAULT";
+//			return RequestPartitionId.defaultPartition();
+		}
+		if (partitionName.equals("default") || partitionName.equals("DEFAULT") ) {
 			return RequestPartitionId.defaultPartition();
 		}
 		try {
 			PartitionEntity partitionEntity = partitionLookupSvc.getPartitionByName(partitionName);
-			if (partitionEntity != null) {
-				return  partitionEntity.toRequestPartitionId();
-			} else {
-				return createPartition(partitionName);
-			}
+			return partitionEntity.toRequestPartitionId();
 		} catch (ResourceNotFoundException e) {
 			return createPartition(partitionName);
+		}
+	}
+
+//	public static boolean partitionExists(String partitionName) {
+//		if (partitionName.equals("default") || partitionName.equals(DEFAULT_USER)) {
+//			return true;
+//		}
+//		return RequestPartitionId.fromPartitionName(partitionName).getFirstPartitionIdOrNull() == null;
+//	}
+
+	public static String extractPartitionName(RequestDetails requestDetails) {
+		String tenantId = requestDetails.getTenantId();
+		if (StringUtils.isBlank(tenantId)) {
+			return "";
+//			throw new InvalidRequestException(Msg.code(343) + "No tenant ID has been specified");
+		} else {
+			if (requestDetails.getTenantId().equals("ConnectathonUnsafe")) {
+				return "CON";
+			}
+			return tenantId;
 		}
 	}
 
 	private RequestPartitionId createPartition(String tenantName) {
 		int idAttempt = partitionLookupSvc.generateRandomUnusedPartitionId();
 		PartitionEntity partitionEntity = partitionLookupSvc.createPartition(new PartitionEntity().setName(tenantName).setId(idAttempt), new SystemRequestDetails());
+
+		//Create subscription topics
+//		if (fhirContext.getVersion().getVersion().equals(FhirVersionEnum.R5)) {
+//			if (mySubscriptionTopicDao == null) {
+//				mySubscriptionTopicDao = myDaoRegistry.getResourceDao("SubscriptionTopic");
+//			}
+//			RequestDetails requestDetails =  SystemRequestDetails.forRequestPartitionId(partitionEntity.toRequestPartitionId());
+//			SubscriptionTopic topic = SubscriptionTopicController.getDataQualityIssuesSubscriptionTopic();
+//			try {
+//				mySubscriptionTopicDao.read(topic.getIdElement(), requestDetails);
+//			} catch (ResourceNotFoundException | ResourceGoneException e) {
+//				mySubscriptionTopicDao.update(topic, requestDetails);
+//			}
+		//		SubscriptionTopic groupTopic = SubscriptionTopicController.getGroupSubscriptionTopic();
+		//		try {
+		//			mySubscriptionTopicDao.read(groupTopic.getIdElement(), requestDetails);
+		//		} catch (ResourceNotFoundException | ResourceGoneException e) {
+		//			mySubscriptionTopicDao.update(groupTopic, requestDetails);
+		//		}
+//		}
+
 		return partitionEntity.toRequestPartitionId();
 	}
-
 
 }
