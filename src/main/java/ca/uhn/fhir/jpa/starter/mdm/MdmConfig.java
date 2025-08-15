@@ -7,12 +7,10 @@ import ca.uhn.fhir.jpa.starter.AppProperties;
 import ca.uhn.fhir.mdm.api.IMdmSettings;
 import ca.uhn.fhir.mdm.rules.config.MdmRuleValidator;
 import ca.uhn.fhir.mdm.rules.config.MdmSettings;
+import ca.uhn.fhir.mdm.svc.MdmSearchExpansionSvc;
 import org.apache.commons.io.IOUtils;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Conditional;
-import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.*;
 import org.springframework.core.io.DefaultResourceLoader;
 import org.springframework.core.io.Resource;
 
@@ -33,5 +31,11 @@ public class MdmConfig {
 		return new MdmSettings(theMdmRuleValidator)
 				.setEnabled(appProperties.getMdm_enabled())
 				.setScriptText(json);
+	}
+
+	@Bean
+	@Primary
+	public MdmSearchExpansionSvc mdmSearchExpansionSvc() {
+		return new MdmSearchExpansionSvcMT();
 	}
 }
